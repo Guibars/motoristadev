@@ -1,0 +1,7 @@
+{
+  "name": "Calculadora de Eletroposto & Carga",
+  "description": "Uma aplicação web moderna com design em vidro (glassmorphism) para simular investimentos em eletropostos e calcular tempos de carregamento de veículos elétricos.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
