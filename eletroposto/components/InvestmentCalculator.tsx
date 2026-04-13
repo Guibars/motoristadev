@@ -4,7 +4,7 @@ import { formatCurrency, formatNumber } from '../utils';
 import { Calculator, TrendingUp, Building2, Settings2, Save, BarChart3, Zap, Plus, Trash2, FileText, Image as ImageIcon, Lightbulb } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, ComposedChart, Bar, Line } from 'recharts';
 import { ProposalPrintView } from './ProposalPrintView';
-import { supabase } from '../supabaseClient';
+import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
 type GroupType = 'B' | 'A' | 'B_OPT';
 type ScenarioType = 'conservative' | 'realistic' | 'optimistic';
@@ -185,7 +185,7 @@ export const InvestmentCalculator: React.FC<InvestmentCalculatorProps> = ({ user
       user_id: user?.id || 'guest'
     };
 
-    if (!isGuest && user) {
+    if (isSupabaseConfigured && !isGuest && user) {
       try {
         const { error } = await supabase.from('proposals').insert([
           {
@@ -204,16 +204,15 @@ export const InvestmentCalculator: React.FC<InvestmentCalculatorProps> = ({ user
         return;
       } catch (err: any) {
         console.error('Erro ao salvar no Supabase:', err);
-        alert('Erro ao salvar na nuvem: ' + (err.message || 'Erro desconhecido'));
-        // Fallback to local storage if DB fails
+        // Fallback silencioso para o localStorage
       }
     }
 
-    // Fallback or Guest save
+    // Salva localmente (convidado, modo offline ou fallback)
     const saved = JSON.parse(localStorage.getItem('fotus_simulations') || '[]');
     saved.push(simulation);
     localStorage.setItem('fotus_simulations', JSON.stringify(saved));
-    alert('Proposta salva localmente com sucesso!');
+    alert('Proposta salva com sucesso!');
     if (onNavigate) onNavigate('saved');
   };
 

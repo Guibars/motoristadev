@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { supabase } from '../../supabaseClient';
+import { supabase, isSupabaseConfigured } from '../../supabaseClient';
 import { ChevronRight, Shield, FileText } from 'lucide-react';
 
 interface LoginScreenProps {
@@ -21,13 +21,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
     setError('');
     
     try {
-      // If supabase is not configured properly, we'll simulate a login or show error
-      const isPlaceholderUrl = (supabase as any)?.supabaseUrl && (supabase as any).supabaseUrl.includes('sua-url-do-projeto');
-      if (isPlaceholderUrl) {
-        // Mock login for preview if keys aren't set
+      if (!isSupabaseConfigured) {
+        // Modo offline: Supabase não configurado — faz login local para demonstração
         setTimeout(() => {
           setStep('authenticating');
-          setTimeout(() => onLogin({ email }, false), 800);
+          setTimeout(() => onLogin({ email, id: 'local-' + Date.now() }, false), 800);
         }, 1000);
         return;
       }
@@ -38,7 +36,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
       });
 
       if (error) throw error;
-      
+
       setStep('authenticating');
       setTimeout(() => onLogin(data.user, false), 800);
     } catch (err: any) {

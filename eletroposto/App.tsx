@@ -15,7 +15,7 @@ import { InsightsScreen } from './components/screens/InsightsScreen';
 import { OcppAdmin } from './src/OcppAdmin';
 import { LoginScreen } from './components/screens/LoginScreen';
 
-import { supabase } from './supabaseClient';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 // Mock screens for new sites
 const ClientChargeScreen = () => <div className="p-8 text-center text-slate-500 bg-white rounded-[2rem] shadow-sm min-h-[400px] flex items-center justify-center">Escanear QR Code e Pagar (Em desenvolvimento)</div>;
@@ -44,17 +44,20 @@ const App: React.FC = () => {
     // Check for existing session on mount
     const checkSession = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          setUser(session.user);
-          setIsGuest(false);
-        } else {
-          // Check if it was a guest session
-          const guestStatus = localStorage.getItem('fotus_is_guest');
-          if (guestStatus === 'true') {
-            setUser({ email: 'convidado@fotus.com.br', role: 'guest' });
-            setIsGuest(true);
+        if (isSupabaseConfigured) {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user) {
+            setUser(session.user);
+            setIsGuest(false);
+            setLoading(false);
+            return;
           }
+        }
+        // Check if it was a guest session
+        const guestStatus = localStorage.getItem('fotus_is_guest');
+        if (guestStatus === 'true') {
+          setUser({ email: 'convidado@fotus.com.br', role: 'guest' });
+          setIsGuest(true);
         }
       } catch (error) {
         console.error('Error checking session:', error);
@@ -65,7 +68,9 @@ const App: React.FC = () => {
 
     checkSession();
 
-    // Listen for auth changes
+    if (!isSupabaseConfigured) return;
+
+    // Listen for auth changes (only when Supabase is configured)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
         setUser(session.user);
@@ -127,7 +132,9 @@ const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    if (isSupabaseConfigured) {
+      await supabase.auth.signOut();
+    }
     setUser(null);
     setIsGuest(false);
     localStorage.removeItem('fotus_is_guest');
