@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { formatCurrency, formatNumber } from '../../utils';
 import { Trash2, FileText, Download, Search, Calendar, ArrowLeft } from 'lucide-react';
 import { ProposalPrintView } from '../ProposalPrintView';
-import { supabase } from '../../supabaseClient';
+import { supabase, isSupabaseConfigured } from '../../supabaseClient';
 
 const MOCK_PROPOSALS = [
   {
@@ -53,16 +53,16 @@ export const SavedSimulationsScreen: React.FC<SavedSimulationsScreenProps> = ({ 
         localSaved = localSaved.filter((sim: any) => sim.user_id === user.id || !sim.user_id);
       }
 
-      if (!isGuest && user) {
+      if (isSupabaseConfigured && !isGuest && user) {
         try {
           const { data, error } = await supabase
             .from('proposals')
             .select('*')
             .eq('user_id', user.id)
             .order('created_at', { ascending: false });
-            
+
           if (error) throw error;
-          
+
           // Map DB fields to local format
           const dbProposals = data.map(item => ({
             id: item.id,
@@ -73,7 +73,7 @@ export const SavedSimulationsScreen: React.FC<SavedSimulationsScreenProps> = ({ 
             params: item.params,
             results: item.results
           }));
-          
+
           setSimulations([...dbProposals, ...localSaved]);
         } catch (err) {
           console.error('Erro ao buscar propostas do Supabase:', err);

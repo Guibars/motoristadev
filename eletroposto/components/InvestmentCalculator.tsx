@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { SliderInput } from './SliderInput';
 import { formatCurrency, formatNumber } from '../utils';
 import { Calculator, TrendingUp, Building2, Settings2, Save, BarChart3, Zap, Plus, Trash2, FileText, Image as ImageIcon, Lightbulb } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, ComposedChart, Bar, Line } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, ReferenceLine } from 'recharts';
 import { ProposalPrintView } from './ProposalPrintView';
-import { supabase } from '../supabaseClient';
+import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
 type GroupType = 'B' | 'A' | 'B_OPT';
 type ScenarioType = 'conservative' | 'realistic' | 'optimistic';
@@ -185,7 +185,7 @@ export const InvestmentCalculator: React.FC<InvestmentCalculatorProps> = ({ user
       user_id: user?.id || 'guest'
     };
 
-    if (!isGuest && user) {
+    if (isSupabaseConfigured && !isGuest && user) {
       try {
         const { error } = await supabase.from('proposals').insert([
           {
@@ -204,16 +204,15 @@ export const InvestmentCalculator: React.FC<InvestmentCalculatorProps> = ({ user
         return;
       } catch (err: any) {
         console.error('Erro ao salvar no Supabase:', err);
-        alert('Erro ao salvar na nuvem: ' + (err.message || 'Erro desconhecido'));
-        // Fallback to local storage if DB fails
+        // Fallback silencioso para o localStorage
       }
     }
 
-    // Fallback or Guest save
+    // Salva localmente (convidado, modo offline ou fallback)
     const saved = JSON.parse(localStorage.getItem('fotus_simulations') || '[]');
     saved.push(simulation);
     localStorage.setItem('fotus_simulations', JSON.stringify(saved));
-    alert('Proposta salva localmente com sucesso!');
+    alert('Proposta salva com sucesso!');
     if (onNavigate) onNavigate('saved');
   };
 
@@ -566,33 +565,122 @@ export const InvestmentCalculator: React.FC<InvestmentCalculatorProps> = ({ user
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="glass-panel p-6 shadow-sm flex flex-col min-h-[400px]">
-                <div className="flex items-center gap-2 mb-6">
-                    <TrendingUp size={18} className="text-primary" />
-                    <h3 className="text-sm font-bold text-slate-800 uppercase tracking-widest">Projeção de Retorno (5 anos)</h3>
+            <div className="glass-panel p-6 shadow-sm flex flex-col">
+                {/* Header */}
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                        <TrendingUp size={18} className="text-primary" />
+                        <h3 className="text-sm font-bold text-slate-800 uppercase tracking-widest">Evolução do Capital</h3>
+                    </div>
+                    {results.paybackMonths > 0 && results.paybackMonths < 120 && (
+                        <span className="text-[11px] font-bold text-primary bg-primary/10 px-3 py-1 rounded-full whitespace-nowrap">
+                            Payback: {formatNumber(results.paybackMonths, 1)} meses
+                        </span>
+                    )}
                 </div>
-                <div className="flex-1 w-full min-h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" opacity={0.5} />
-                      <XAxis dataKey="year" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 11, fontWeight: 500}} dy={10} />
-                      <YAxis 
-                        axisLine={false} 
-                        tickLine={false} 
-                        tick={{fill: '#64748b', fontSize: 11, fontWeight: 500}}
-                        tickFormatter={(value) => `R$ ${value / 1000}k`}
-                        width={60}
-                      />
-                      <Tooltip 
-                        formatter={(value: number) => formatCurrency(value)}
-                        contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)', padding: '12px'}}
-                        itemStyle={{fontWeight: 'bold', color: '#1e293b'}}
-                      />
-                      <Bar dataKey="investimento" fill="#ef4444" radius={[0, 0, 4, 4]} name="Investimento Inicial" barSize={40} />
-                      <Bar dataKey="receita" fill="#10b981" radius={[4, 4, 0, 0]} name="Lucro Anual" barSize={40} />
-                      <Line type="monotone" dataKey="saldo" stroke="#F4A009" strokeWidth={4} dot={{r: 6, fill: '#F4A009', stroke: '#fff', strokeWidth: 2}} activeDot={{r: 8}} name="Saldo Acumulado" />
-                    </ComposedChart>
-                  </ResponsiveContainer>
+
+                {/* KPI mini-cards */}
+                <div className="grid grid-cols-3 gap-2 mb-5">
+                    <div className="rounded-xl p-2.5 text-center bg-rose-50 border border-rose-100">
+                        <span className="block text-[9px] text-rose-500 uppercase font-bold tracking-wider mb-0.5">Investimento</span>
+                        <span className="block text-xs font-bold text-rose-600">{formatCurrency(results.totalInvestmentCalc)}</span>
+                    </div>
+                    <div className="rounded-xl p-2.5 text-center bg-emerald-50 border border-emerald-100">
+                        <span className="block text-[9px] text-emerald-600 uppercase font-bold tracking-wider mb-0.5">Lucro / Ano</span>
+                        <span className="block text-xs font-bold text-emerald-600">{formatCurrency(results.annualProfit)}</span>
+                    </div>
+                    <div className="rounded-xl p-2.5 text-center bg-primary/5 border border-primary/20">
+                        <span className="block text-[9px] text-primary uppercase font-bold tracking-wider mb-0.5">Saldo em 5 Anos</span>
+                        <span className="block text-xs font-bold text-primary">{formatCurrency(chartData[chartData.length - 1]?.saldo || 0)}</span>
+                    </div>
+                </div>
+
+                {/* Chart */}
+                <div className="w-full" style={{ height: 240 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                            <defs>
+                                <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%"   stopColor="#10b981" stopOpacity={0.30} />
+                                    <stop offset="45%"  stopColor="#10b981" stopOpacity={0.06} />
+                                    <stop offset="55%"  stopColor="#ef4444" stopOpacity={0.06} />
+                                    <stop offset="100%" stopColor="#ef4444" stopOpacity={0.28} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" opacity={0.5} />
+                            <XAxis
+                                dataKey="year"
+                                axisLine={false}
+                                tickLine={false}
+                                tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                                dy={10}
+                            />
+                            <YAxis
+                                axisLine={false}
+                                tickLine={false}
+                                tick={{ fill: '#94a3b8', fontSize: 10 }}
+                                tickFormatter={(v) => `${v < 0 ? '-' : ''}R$${Math.abs(v / 1000).toFixed(0)}k`}
+                                width={62}
+                            />
+                            <Tooltip
+                                formatter={(value: number) => [formatCurrency(value as number), 'Saldo Acumulado']}
+                                contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.15)', padding: '12px 16px', background: 'rgba(255,255,255,0.97)' }}
+                                labelStyle={{ fontWeight: 700, color: '#1e293b', marginBottom: 4 }}
+                                itemStyle={{ fontWeight: 600 }}
+                            />
+                            <ReferenceLine
+                                y={0}
+                                stroke="#F4A009"
+                                strokeDasharray="5 4"
+                                strokeWidth={2}
+                                label={{ value: 'Breakeven', position: 'insideTopRight', fill: '#F4A009', fontSize: 10, fontWeight: 700, dy: -4 }}
+                            />
+                            <Area
+                                type="monotone"
+                                dataKey="saldo"
+                                name="Saldo Acumulado"
+                                stroke="#10b981"
+                                strokeWidth={3}
+                                fill="url(#areaGradient)"
+                                dot={(props: any) => {
+                                    const { cx, cy, payload } = props;
+                                    const color = payload.saldo >= 0 ? '#10b981' : '#ef4444';
+                                    return (
+                                        <circle
+                                            key={`dot-${payload.year}`}
+                                            cx={cx}
+                                            cy={cy}
+                                            r={5}
+                                            fill={color}
+                                            stroke="#fff"
+                                            strokeWidth={2}
+                                        />
+                                    );
+                                }}
+                                activeDot={{ r: 7, stroke: '#fff', strokeWidth: 2 }}
+                            />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                </div>
+
+                {/* Legend */}
+                <div className="flex flex-wrap justify-center gap-4 mt-3 pt-3 border-t border-slate-200/50">
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-3 h-[3px] bg-emerald-500 rounded-full"></div>
+                        <span className="text-[10px] text-slate-500 font-bold">Saldo acumulado</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-3 h-[2px] rounded-full" style={{ background: 'repeating-linear-gradient(to right, #F4A009 0, #F4A009 4px, transparent 4px, transparent 7px)' }}></div>
+                        <span className="text-[10px] text-amber-500 font-bold">Breakeven</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-rose-500 border-2 border-white shadow-sm"></div>
+                        <span className="text-[10px] text-slate-500 font-bold">Prejuízo</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white shadow-sm"></div>
+                        <span className="text-[10px] text-slate-500 font-bold">Lucro</span>
+                    </div>
                 </div>
             </div>
 
